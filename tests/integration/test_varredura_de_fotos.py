@@ -28,6 +28,10 @@ from mobia.workers.main import WorkerSettings
 BOA = "https://img.exemplo.com/boa.jpg"
 QUEBRADA = "https://img.exemplo.com/quebrada.jpg"
 
+# O Postgres guarda a chave bigint do lock consultivo partida em classid/objid, e
+# `pg_locks` e do cluster: cada worker xdist usa um banco no mesmo servidor.
+_CHAVE = modulo._CHAVE_DO_LOCK
+
 Handler = Callable[[httpx.Request], httpx.Response | Awaitable[httpx.Response]]
 
 
@@ -303,9 +307,45 @@ async def test_erro_na_gravacao_de_um_imovel_nao_derruba_os_outros(
     # A passagem terminou inteira: o lock consultivo foi solto.
     async with get_sessionmaker()() as leitura:
         vivos = await leitura.scalar(
-            text("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'")
+            text(
+                "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'"
+                " AND database = (SELECT oid FROM pg_database"
+                "                  WHERE datname = current_database())"
+                " AND classid = :classe AND objid = :objeto AND objsubid = 1"
+            ),
+            {"classe": (_CHAVE >> 32) & 0xFFFFFFFF, "objeto": _CHAVE & 0xFFFFFFFF},
         )
     assert vivos == 0
+
+
+async def test_imovel_que_sempre_falha_nao_bloqueia_os_outros(session: Any, tmp_path: Path) -> None:
+    foto_nossa = f"/api/v1/imoveis/{uuid.uuid4()}/fotos/{uuid.uuid4()}"
+    ruim = await _criar(session, "AP-001", [foto_nossa])
+    bom = await _criar(session, "AP-002", [BOA])
+
+    class ArmazemQueFalha(ArmazemLocal):
+        async def existe(self, chave: str) -> bool:
+            raise PermissionError("403 sem s3:ListBucket")
+
+    ctx = _ctx(tmp_path)
+    ctx["armazem"] = ArmazemQueFalha(tmp_path)
+
+    # Os ids sao aleatorios, entao o desempate por id nao ordena os dois: o bom
+    # ganha uma tentativa antiga para o ruim, nunca tentado, vir primeiro.
+    await _sql(
+        "UPDATE imoveis SET fotos_verificadas_em = :em WHERE id = :id",
+        em=datetime.now(UTC) - timedelta(days=2),
+        id=bom,
+    )
+
+    assert await verificar_fotos(ctx, limite=1) == 0
+    tentado = await _ler(ruim)
+    assert tentado.fotos_verificadas_em is not None
+    assert tentado.fotos_verificadas is None
+
+    # Agora o ruim foi tentado, e o nunca tentado passa na frente dele.
+    assert await verificar_fotos(ctx, limite=1) == 1
+    assert (await _ler(bom)).fotos_abrem is True
 
 
 def test_cron_registrado_sem_timeout_proprio() -> None:

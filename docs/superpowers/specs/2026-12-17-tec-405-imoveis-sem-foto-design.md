@@ -35,7 +35,7 @@ Migration `0073_verificacao_das_fotos.py`, três colunas anuláveis em `imoveis`
 |---|---|---|
 | `fotos_verificadas` | `text[] NULL` | a lista de `fotos` **exatamente como estava** quando foi verificada |
 | `fotos_abrem` | `boolean NULL` | `true` se ao menos uma daquela lista abriu; `false` se nenhuma |
-| `fotos_verificadas_em` | `timestamptz NULL` | quando |
+| `fotos_verificadas_em` | `timestamptz NULL` | quando foi a **última tentativa**, bem-sucedida ou não |
 
 **"Sem foto" é calculado, nunca gravado:**
 
@@ -62,7 +62,7 @@ Job novo `workers/jobs/verificar_fotos.py`, cron **de minuto em minuto** (`secon
    - `fotos_verificadas IS DISTINCT FROM fotos` (nunca verificado, ou a lista mudou), **ou**
    - `fotos_verificadas_em < now() - interval '24 hours'` (reverificação diária, para pegar link externo que quebrou depois).
 
-   Os da primeira condição vêm antes (`ORDER BY` com eles primeiro, depois `fotos_verificadas_em NULLS FIRST`).
+   A ordem é `ORDER BY fotos_verificadas_em NULLS FIRST, id`: quem nunca foi tentado vem primeiro, depois quem foi tentado há mais tempo. Quando a verificação de um imóvel falha (erro do armazém, do banco), grava-se só `fotos_verificadas_em`, com o mesmo compare-and-set, para quem falhou ir para o fim da fila; sem isso, um imóvel de erro permanente voltaria ao topo em toda passagem e, com `limite` deles, nenhum outro seria verificado (achado da revisão final).
 2. **Não segura lock de linha durante o HTTP.** A seleção é sem `FOR UPDATE`; cada imóvel é verificado fora de transação; e a gravação é compare-and-set:
 
    ```sql

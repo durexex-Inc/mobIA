@@ -38,6 +38,11 @@ _FOTO_NOSSA = re.compile(
 )
 _EXTENSOES = ("jpg", "png", "webp")
 _STATUS_DE_REDIRECIONAMENTO = frozenset({301, 302, 303, 307, 308})
+_NAT64 = ipaddress.IPv6Network("64:ff9b::/96")
+# Sem compressao: o httpx anuncia `gzip, deflate` por padrao e `aiter_bytes`
+# descomprime um chunk inteiro antes do `break` de 16 bytes (bomba de
+# descompressao); com `identity` o servidor manda o corpo cru.
+_HEADERS_BASE = {"Accept-Encoding": "identity"}
 
 
 async def resolver_dns(host: str, porta: int) -> list[str]:
@@ -46,11 +51,17 @@ async def resolver_dns(host: str, porta: int) -> list[str]:
 
 
 def _publico(ip: str) -> bool:
-    # ValueError (ex.: escopo `fe80::1%eth0`) sobe e vira "quebrada" no chamador.
+    # Texto que nao e IP sobe como ValueError e vira "quebrada" no chamador. Escopo
+    # (`fe80::1%eth0`) e aceito desde o Python 3.9 e cai em `is_global` False.
     endereco = ipaddress.ip_address(ip)
-    # ::ffff:10.0.0.1 e o 10.0.0.1 por outro nome: julga-se o IPv4 embutido.
-    if isinstance(endereco, ipaddress.IPv6Address) and endereco.ipv4_mapped is not None:
-        endereco = endereco.ipv4_mapped
+    if isinstance(endereco, ipaddress.IPv6Address):
+        # ::ffff:10.0.0.1 e o 10.0.0.1 por outro nome: julga-se o IPv4 embutido.
+        if endereco.ipv4_mapped is not None:
+            endereco = endereco.ipv4_mapped
+        # 64:ff9b::/96 (NAT64) e `is_global` True, mas numa rede com tradutor o
+        # pacote chega ao IPv4 dos ultimos 32 bits (ex.: 169.254.169.254).
+        elif endereco in _NAT64:
+            endereco = ipaddress.IPv4Address(int(endereco) & 0xFFFFFFFF)
     return endereco.is_global
 
 
@@ -87,7 +98,7 @@ async def _abrir(
             yield None
             return
         async with cliente.stream(
-            metodo, atual, headers=headers, follow_redirects=False
+            metodo, atual, headers={**_HEADERS_BASE, **(headers or {})}, follow_redirects=False
         ) as resposta:
             destino = resposta.headers.get("Location")
             if resposta.status_code not in _STATUS_DE_REDIRECIONAMENTO or not destino:

@@ -7,7 +7,7 @@ from functools import lru_cache
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Commitada de proposito para desenvolvimento e teste. Toda comparacao com este
@@ -761,10 +761,12 @@ class Settings(BaseSettings):
     # abaixo do `job_timeout` do worker de proposito: estourar o prazo grava o que
     # deu e deixa o resto para a proxima passagem, enquanto o `job_timeout`
     # cancelaria a passagem sem nenhum aviso. Cron de 1 por minuto e 20 imoveis
-    # por passagem dao ate 1200 verificacoes por hora.
-    fotos_verificacao_limite_por_passagem: int = 20
-    fotos_verificacao_paralelismo: int = 5
-    fotos_verificacao_prazo_s: float = 120.0
+    # por passagem dao ate 1200 verificacoes por hora. Os tres recusam zero na
+    # carga: paralelismo 0 criaria um semaforo sem vaga e cada passagem dormiria
+    # o prazo inteiro sem fazer nada.
+    fotos_verificacao_limite_por_passagem: int = Field(default=20, ge=1)
+    fotos_verificacao_paralelismo: int = Field(default=5, ge=1)
+    fotos_verificacao_prazo_s: float = Field(default=120.0, gt=0)
 
     # RN-13.3 (TEC-185): o horario de envio automatico, em horas locais do
     # `followup_fuso`. `fim` nomeia o ultimo MINUTO em que um envio pode

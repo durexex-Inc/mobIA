@@ -186,6 +186,31 @@ async def test_ip_literal_de_metadados_nao_conecta(tmp_path: Path) -> None:
     assert rede.requisicoes == []
 
 
+async def test_nat64_com_ipv4_de_metadados_nao_conecta(tmp_path: Path) -> None:
+    # 64:ff9b::a9fe:a9fe e `is_global` True, mas num tradutor NAT64 chega a
+    # 169.254.169.254: julga-se o IPv4 embutido.
+    resultado, rede = await _abre(["http://[64:ff9b::a9fe:a9fe]/x"], _falha, tmp_path)
+    assert resultado is False
+    assert rede.requisicoes == []
+
+
+async def test_get_e_head_pedem_identity_para_nao_descomprimir(tmp_path: Path) -> None:
+    resultado, rede = await _abre(
+        ["https://img.exemplo.com/a"],
+        lambda r: (
+            httpx.Response(405)
+            if r.method == "HEAD"
+            else httpx.Response(
+                200, content=JPEG, headers={"Content-Type": "application/octet-stream"}
+            )
+        ),
+        tmp_path,
+    )
+    assert resultado is True
+    assert rede.metodos == ["HEAD", "GET"]
+    assert [r.headers["accept-encoding"] for r in rede.requisicoes] == ["identity", "identity"]
+
+
 async def test_redirecionamento_para_interno_nao_segue(tmp_path: Path) -> None:
     def handler(_r: httpx.Request) -> httpx.Response:
         return httpx.Response(302, headers={"Location": "http://interno.exemplo.com/a.jpg"})

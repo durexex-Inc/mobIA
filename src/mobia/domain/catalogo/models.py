@@ -95,6 +95,10 @@ class Imovel(Base):
     # lista que foi verificada, e nao so o veredito: se `fotos` mudar depois (CSV,
     # upload), a lista deixa de bater e o imovel volta a "nao verificado" sem
     # ninguem precisar zerar nada. NULL nas tres = nunca verificado.
+    # `fotos_verificadas_em` e a ULTIMA TENTATIVA, com sucesso ou nao: quando a
+    # verificacao levanta (credencial do armazem, banco), so ele e gravado. Sem
+    # isso o imovel de erro permanente continuaria "nunca tentado" e voltaria ao
+    # topo da fila em toda passagem, ate ocupar o limite e travar os outros.
     fotos_verificadas: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
     fotos_abrem: Mapped[bool | None] = mapped_column(nullable=True)
     fotos_verificadas_em: Mapped[datetime | None] = mapped_column(
