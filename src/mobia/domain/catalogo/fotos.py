@@ -12,6 +12,8 @@ python-magic): as tres assinaturas sao curtas e a checagem e codigo puro, no
 espirito de `parser.py` (que ja valida a mao em vez de trazer uma lib de CSV).
 """
 
+from collections.abc import Sequence
+
 from mobia.domain.midia.armazem import ArmazemDeMidia
 
 FOTO_TETO_DE_BYTES = 5 * 1024 * 1024
@@ -48,6 +50,29 @@ def detectar_formato(dados: bytes) -> str | None:
     if dados[:4] == _RIFF and dados[8:12] == _WEBP:
         return "webp"
     return None
+
+
+def sem_foto(
+    fotos: Sequence[str],
+    fotos_verificadas: Sequence[str] | None,
+    fotos_abrem: bool | None,
+) -> bool:
+    """O imovel nao mostra foto nenhuma: lista vazia, ou verificada e nada abre.
+
+    So vale a verificacao feita sobre a lista ATUAL (igualdade, ordem inclusa);
+    lista que mudou desde entao nao marca, porque o veredito velho nao fala dela.
+
+    Fonte da TEC-406 (filtro por "sem foto"): a expressao SQL equivalente e
+    `cardinality(fotos) = 0 OR (fotos_abrem IS FALSE AND fotos_verificadas =
+    fotos)`. As duas precisam andar juntas.
+    """
+    if not fotos:
+        return True
+    return (
+        fotos_abrem is False
+        and fotos_verificadas is not None
+        and list(fotos_verificadas) == list(fotos)
+    )
 
 
 def mime_e_extensao_de(formato: str) -> tuple[str, str]:

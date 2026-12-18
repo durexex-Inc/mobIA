@@ -21,6 +21,7 @@ from sqlalchemy.orm import defer
 
 from mobia.domain.catalogo.documento import documento_de
 from mobia.domain.catalogo.enums import StatusImovel
+from mobia.domain.catalogo.fotos import sem_foto
 from mobia.domain.catalogo.models import Imovel, Importacao
 from mobia.domain.catalogo.parser import validar_um
 from mobia.domain.catalogo.repositorio import sincronizar
@@ -111,6 +112,8 @@ def como_api(imovel: Imovel) -> dict[str, object]:
         valor = getattr(imovel, coluna)
         corpo[nome] = float(valor) if isinstance(valor, Decimal) else valor
     corpo["atualizadoEm"] = imovel.updated_at.isoformat()
+    # Derivado, nao coluna: as tres colunas da verificacao ficam fora da API.
+    corpo["semFoto"] = sem_foto(imovel.fotos, imovel.fotos_verificadas, imovel.fotos_abrem)
     return corpo
 
 

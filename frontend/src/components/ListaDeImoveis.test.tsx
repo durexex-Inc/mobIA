@@ -34,6 +34,7 @@ function imovel(sobrescreve: Partial<Imovel> = {}): Imovel {
     vagas: 1,
     caracteristicas: [],
     fotos: [],
+    semFoto: false,
     atualizadoEm: '2026-09-28T12:00:00Z',
     ...sobrescreve,
   }
@@ -105,6 +106,35 @@ describe('ListaDeImoveis (D6 do desenho)', () => {
       '/admin/imoveis/i-1',
     )
   })
+
+  it('tem a coluna Foto antes de Código (TEC-405, D5)', () => {
+    render(<ListaDeImoveis imoveis={[imovel()]} />)
+
+    const cabecalhos = screen.getAllByRole('columnheader').map((c) => c.textContent)
+    expect(cabecalhos.slice(0, 2)).toEqual(['Foto', 'Código'])
+  })
+
+  it('mostra o ícone de sem foto com texto para leitor de tela e title (CA-05)', () => {
+    render(<ListaDeImoveis imoveis={[imovel({ semFoto: true })]} />)
+
+    expect(screen.getByText('Imóvel sem foto')).toBeInTheDocument()
+    expect(screen.getByTitle('Imóvel sem foto')).toBeInTheDocument()
+  })
+
+  it('não marca imóvel com foto', () => {
+    render(<ListaDeImoveis imoveis={[imovel({ semFoto: false })]} />)
+
+    expect(screen.queryByText('Imóvel sem foto')).toBeNull()
+  })
+
+  it.each(['DISPONIVEL', 'RESERVADO', 'VENDIDO', 'ALUGADO', 'INATIVO'] as const)(
+    'marca sem foto em %s (CA-04)',
+    (status) => {
+      render(<ListaDeImoveis imoveis={[imovel({ status, semFoto: true })]} />)
+
+      expect(screen.getByText('Imóvel sem foto')).toBeInTheDocument()
+    },
+  )
 
   it('lista vazia mostra o estado vazio, e o botao leva o foco ao "Codigo" do cadastro (TEC-398, D5)', () => {
     render(
