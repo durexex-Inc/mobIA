@@ -91,6 +91,15 @@ class Imovel(Base):
     fotos: Mapped[list[str]] = mapped_column(
         ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")
     )
+    # Estado da ultima verificacao de links das fotos (TEC-405, D1). Guarda a
+    # lista que foi verificada, e nao so o veredito: se `fotos` mudar depois (CSV,
+    # upload), a lista deixa de bater e o imovel volta a "nao verificado" sem
+    # ninguem precisar zerar nada. NULL nas tres = nunca verificado.
+    fotos_verificadas: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
+    fotos_abrem: Mapped[bool | None] = mapped_column(nullable=True)
+    fotos_verificadas_em: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     status: Mapped[str] = mapped_column(String(12), nullable=False)
 
