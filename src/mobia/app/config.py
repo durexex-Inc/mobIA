@@ -756,6 +756,16 @@ class Settings(BaseSettings):
     indexacao_limite_por_passagem: int = 100
     indexacao_tamanho_do_lote: int = 50
 
+    # TEC-405. Cada imovel custa ate 5 s por foto externa, em serie dentro do
+    # imovel; o paralelismo e entre imoveis. O prazo e da passagem inteira e fica
+    # abaixo do `job_timeout` do worker de proposito: estourar o prazo grava o que
+    # deu e deixa o resto para a proxima passagem, enquanto o `job_timeout`
+    # cancelaria a passagem sem nenhum aviso. Cron de 1 por minuto e 20 imoveis
+    # por passagem dao ate 1200 verificacoes por hora.
+    fotos_verificacao_limite_por_passagem: int = 20
+    fotos_verificacao_paralelismo: int = 5
+    fotos_verificacao_prazo_s: float = 120.0
+
     # RN-13.3 (TEC-185): o horario de envio automatico, em horas locais do
     # `followup_fuso`. `fim` nomeia o ultimo MINUTO em que um envio pode
     # comecar -- `fim=20` autoriza 20:00 e recusa 20:01 --, e nao a ultima hora

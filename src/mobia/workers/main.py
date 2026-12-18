@@ -48,6 +48,7 @@ from mobia.workers.jobs.sweep_retencao_de_leads import sweep_retencao_de_leads
 from mobia.workers.jobs.sweep_sla import sweep_sla
 from mobia.workers.jobs.sweep_stalled import sweep_stalled
 from mobia.workers.jobs.transcrever_audio import transcrever_audio
+from mobia.workers.jobs.verificar_fotos import verificar_fotos
 
 log = structlog.get_logger(__name__)
 
@@ -284,6 +285,7 @@ class WorkerSettings:
         sweep_followups,
         importar_catalogo,
         indexar_catalogo,
+        verificar_fotos,
         # `keep_result=0` pela mesma razao do `process_message`: o `_job_id` e
         # fixo por handoff, e uma chave de resultado sobrevivente bloquearia
         # um reenqueue futuro em silencio. Nao protege a rota da D8 -- ela
@@ -447,6 +449,11 @@ class WorkerSettings:
         # importar e poder buscar e exatamente o que a indexacao eventual
         # custou. Encurta-la e o uso mais obvio de um cron barato.
         cron(indexar_catalogo, second={0, 30}, run_at_startup=False),
+        # TEC-405. De minuto em minuto: cada passagem faz rede (ate 5 s por foto
+        # externa) e tem teto de 20 imoveis, entao nao ha ganho em apertar mais.
+        # Sem `timeout` proprio, como os vizinhos: roda sob o `job_timeout`
+        # global, e o prazo da passagem (120 s) ja o antecede.
+        cron(verificar_fotos, second={0}, run_at_startup=False),
         # De 5 em 5 minutos, e nao de 30 em 30 segundos como o irmao: o menor
         # intervalo da RN-13.1 e de DUAS HORAS, entao precisao de segundos nao
         # compra nada e custa uma varredura que agrega `messages` a cada
