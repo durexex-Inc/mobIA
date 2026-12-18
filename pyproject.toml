@@ -170,8 +170,9 @@ warn_redundant_casts = true
 warn_unused_ignores = true
 warn_unreachable = true
 
-# aioboto3 (TEC-132) nao publica stubs nem py.typed. So o import em si fica
-# sem checagem -- o resto de `armazem.py` continua coberto normalmente.
+# aioboto3 (TEC-132) e botocore (TEC-405, `ClientError` do `existe`) nao
+# publicam stubs nem py.typed. So o import em si fica sem checagem -- o resto
+# de `armazem.py` continua coberto normalmente.
 [[tool.mypy.overrides]]
-module = "aioboto3"
+module = ["aioboto3", "botocore.*"]
 ignore_missing_imports = true

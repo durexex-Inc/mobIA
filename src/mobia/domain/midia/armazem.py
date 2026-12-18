@@ -24,6 +24,11 @@ class ArmazemDeMidia(Protocol):
     # anonimizacao apaga depois do commit, e um retry nao pode travar nisso.
     async def apagar(self, chave: str) -> None: ...
 
+    # TEC-405. Responde sem baixar o blob: `ler` traria o arquivo inteiro so
+    # para saber se ele esta la. Ausencia e `False`; erro de infraestrutura
+    # propaga, para nao passar por "arquivo sumiu".
+    async def existe(self, chave: str) -> bool: ...
+
 
 class ArmazemLocal:
     """Diretorio no disco. O padrao de desenvolvimento e dos testes."""
@@ -54,6 +59,9 @@ class ArmazemLocal:
     async def apagar(self, chave: str) -> None:
         caminho = self._caminho(chave)
         await asyncio.to_thread(caminho.unlink, missing_ok=True)
+
+    async def existe(self, chave: str) -> bool:
+        return await asyncio.to_thread(self._caminho(chave).is_file)
 
 
 class ArmazemS3:
@@ -90,6 +98,20 @@ class ArmazemS3:
         # da porta vem de graca.
         async with self._cliente() as s3:
             await s3.delete_object(Bucket=self._bucket, Key=chave)
+
+    async def existe(self, chave: str) -> bool:
+        from botocore.exceptions import ClientError  # tardio, como o aioboto3
+
+        async with self._cliente() as s3:
+            try:
+                await s3.head_object(Bucket=self._bucket, Key=chave)
+            except ClientError as erro:
+                # HEAD nao tem corpo de erro: o S3 so devolve o status, que
+                # o botocore expoe como "404" e nao como "NoSuchKey".
+                if erro.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
+                    return False
+                raise
+            return True
 
 
 def armazem_da_config(settings: Settings) -> ArmazemDeMidia:
