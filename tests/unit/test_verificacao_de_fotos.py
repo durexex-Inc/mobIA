@@ -274,3 +274,21 @@ async def test_para_na_primeira_que_abre(tmp_path: Path) -> None:
     )
     assert resultado is True
     assert [r.url.path for r in rede.requisicoes] == ["/boa.jpg"]
+
+
+async def test_url_malformada_conta_como_quebrada(tmp_path: Path) -> None:
+    resultado, rede = await _abre(["http://img.exemplo.com:abc/a"], _falha, tmp_path)
+    assert resultado is False
+    assert rede.requisicoes == []
+
+
+async def test_resolvedor_recebe_o_host_em_que_o_httpx_conecta(tmp_path: Path) -> None:
+    recebidos: list[str] = []
+
+    async def resolver(host: str, porta: int) -> list[str]:
+        recebidos.append(host)
+        return ["10.0.0.5"]
+
+    resultado, _ = await _abre(["http://faß.de/a"], _falha, tmp_path, resolver=resolver)
+    assert resultado is False
+    assert recebidos == ["xn--fa-hia.de"]

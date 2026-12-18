@@ -63,7 +63,10 @@ async def _destino_permitido(url: httpx.URL, resolver: Resolvedor) -> bool:
     try:
         enderecos = [str(ipaddress.ip_address(url.host))]  # IP literal: sem DNS
     except ValueError:
-        enderecos = await resolver(url.host, porta)
+        # raw_host (IDNA 2008) e o nome em que o httpx de fato conecta; o
+        # `host` Unicode pode codificar diferente (`faß.de`) e a checagem
+        # aprovaria um host e a conexao iria para outro.
+        enderecos = await resolver(url.raw_host.decode("ascii"), porta)
     # Lista vazia nao e "todos publicos": sem endereco nao ha o que conectar.
     return bool(enderecos) and all(_publico(ip) for ip in enderecos)
 
@@ -102,7 +105,7 @@ def _e_imagem(resposta: httpx.Response) -> bool:
 
 
 async def _externa_abre(cliente: httpx.AsyncClient, url: str, resolver: Resolvedor) -> bool:
-    destino = httpx.URL(url)
+    destino = httpx.URL(url)  # InvalidURL e tratada no chamador
     async with _abrir(cliente, "HEAD", destino, resolver) as resposta:
         if resposta is None:
             return False
@@ -145,7 +148,7 @@ async def _foto_abre(
             return await _externa_abre(cliente, foto, resolver)
     # Timeout, conexao recusada, DNS (OSError), TLS e URL malformada contam
     # como quebrada: o que o servidor nao abre em 5 s tambem nao abre para o lead.
-    except (httpx.HTTPError, OSError, TimeoutError, ValueError):
+    except (httpx.HTTPError, httpx.InvalidURL, OSError, TimeoutError, ValueError):
         return False
 
 
