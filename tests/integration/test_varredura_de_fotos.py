@@ -268,6 +268,46 @@ async def test_erro_do_armazem_num_imovel_nao_derruba_os_outros(
     assert (await _ler(bom)).fotos_abrem is True
 
 
+async def test_erro_na_gravacao_de_um_imovel_nao_derruba_os_outros(
+    session: Any, tmp_path: Path
+) -> None:
+    ruim = await _criar(session, "AP-001", [QUEBRADA])
+    bom = await _criar(session, "AP-002", [BOA])
+    fabrica = get_sessionmaker()
+
+    class FabricaQueFalha:
+        """Falha so a sessao de gravacao do imovel ruim, como um WinError 64."""
+
+        def __getattr__(self, nome: str) -> Any:
+            return getattr(fabrica, nome)
+
+        def __call__(self) -> Any:
+            sessao = fabrica()
+            executar = sessao.execute
+
+            async def execute(comando: Any, parametros: Any = None, *a: Any, **k: Any) -> Any:
+                if isinstance(parametros, dict) and parametros.get("id") == ruim:
+                    raise ConnectionResetError("WinError 64")
+                return await executar(comando, parametros, *a, **k)
+
+            sessao.execute = execute  # type: ignore[method-assign]
+            return sessao
+
+    ctx = _ctx(tmp_path)
+    ctx["session_factory"] = FabricaQueFalha()
+
+    assert await verificar_fotos(ctx) == 1
+
+    assert (await _ler(ruim)).fotos_verificadas is None
+    assert (await _ler(bom)).fotos_abrem is True
+    # A passagem terminou inteira: o lock consultivo foi solto.
+    async with get_sessionmaker()() as leitura:
+        vivos = await leitura.scalar(
+            text("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'")
+        )
+    assert vivos == 0
+
+
 def test_cron_registrado_sem_timeout_proprio() -> None:
     agendados = [
         job

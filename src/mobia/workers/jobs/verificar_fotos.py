@@ -149,39 +149,47 @@ async def _uma_passagem(
 
     semaforo = asyncio.Semaphore(settings.fotos_verificacao_paralelismo)
     # Contado de dentro das tarefas, e nao do retorno do `gather`: quando o
-    # prazo estoura o `gather` e cancelado e nao devolve nada, mas o que ja foi
+    # prazo estoura o grupo e cancelado e nao devolve nada, mas o que ja foi
     # gravado continua valendo.
     gravados = 0
 
     async def um(identificador: uuid.UUID, lidas: list[str]) -> None:
         nonlocal gravados
-        async with semaforo:
-            try:
+        # Nenhuma excecao sai daqui: uma que escapasse derrubaria o TaskGroup, e
+        # com ele as tarefas irmas. Nao grava nada em nenhum dos dois casos --
+        # o imovel continua pendente e a proxima passagem tenta de novo.
+        try:
+            async with semaforo:
+                # Erro do armazem (foto nossa): gravar "quebrada" por falha de
+                # infraestrutura esconderia da vitrine um imovel que esta bom.
                 abrem = await alguma_abre(
                     lidas, armazem=armazem, cliente=cliente, resolver=resolvedor
                 )
-            except Exception as erro:
-                # Erro do armazem (foto nossa). Nao grava: "quebrada" por falha
-                # de infraestrutura esconderia da vitrine um imovel que esta
-                # bom. Continua pendente e a proxima passagem tenta de novo.
-                log.warning(
-                    "verificacao_de_fotos_falhou",
-                    imovel_id=str(identificador),
-                    tipo=type(erro).__name__,
+            # Falha de conexao na gravacao (WinError 64) entra aqui tambem.
+            async with session_factory() as escrita:
+                resultado = await escrita.execute(
+                    _GRAVAR, {"id": identificador, "lidas": lidas, "abrem": abrem}
                 )
-                return
-        async with session_factory() as escrita:
-            resultado = await escrita.execute(
-                _GRAVAR, {"id": identificador, "lidas": lidas, "abrem": abrem}
+                await escrita.commit()
+        except Exception as erro:
+            log.warning(
+                "verificacao_de_fotos_falhou",
+                imovel_id=str(identificador),
+                tipo=type(erro).__name__,
             )
-            await escrita.commit()
+            return
         if resultado.rowcount == 1:
             gravados += 1
 
     prazo_estourado = False
     try:
+        # TaskGroup, e nao `gather`: ao estourar o prazo (ou sair por qualquer
+        # motivo) ele cancela e AGUARDA as tarefas, entao nenhuma sobrevive ao
+        # `finally`, que fecha o cliente e solta o lock consultivo.
         async with asyncio.timeout(settings.fotos_verificacao_prazo_s):
-            await asyncio.gather(*(um(identificador, lidas) for identificador, lidas in candidatos))
+            async with asyncio.TaskGroup() as grupo:
+                for identificador, lidas in candidatos:
+                    grupo.create_task(um(identificador, lidas))
     except TimeoutError:
         prazo_estourado = True
     finally:
