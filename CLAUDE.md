@@ -260,4 +260,10 @@ As emendas ao SRS entram no comentário também, nomeadas: quem revisa precisa s
 
 As cards são escritas antes da implementação e são a fonte de requisitos — **nunca chute número de card**. O SRS v1.0 está em `docs/srs/srs-agente-sdr-imobiliario-v1.0.md`; cite o arquivo, não a lembrança, porque as emendas mudam o que a regra diz sem mudar o número dela.
 
+### Épicos
+
+- **Toda card tem um épico.** Card criada sem `parent` está errada desde o nascimento: ela some do planejamento por épico. Ao criar, já ponha o épico, junto com o rótulo `moscow-*`, o rótulo do épico (`epico-*`) e o da camada (`frontend`/`backend`).
+- **Nunca ponha card nova num épico fechado.** Se nenhum épico aberto serve, a resposta é criar um épico novo, não reabrir nem reaproveitar um que já está em "Feito". Confira o status do épico antes de usá-lo como `parent`.
+- **Quando a última card de um épico fechar, feche o épico.** Ao mover uma card para "Feito", veja se ainda sobra alguma card aberta no épico dela; se não sobra, mova o épico para "Feito" na mesma hora. Épico aberto sem nada dentro diz ao quadro que ainda há trabalho ali, e é justamente o tipo de épico que atrai card nova por engano.
+
 Mensagens de commit em português sem acento no assunto, no formato `tipo(TEC-nnn): o que passou a ser verdade`.
