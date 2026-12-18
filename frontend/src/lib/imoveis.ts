@@ -85,6 +85,8 @@ export type Imovel = {
   vagas: number
   caracteristicas: string[]
   fotos: string[]
+  /** Derivado no backend (TEC-405): lista vazia ou nenhuma foto abre. So leitura. */
+  semFoto: boolean
   atualizadoEm: string
 }
 

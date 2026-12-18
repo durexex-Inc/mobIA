@@ -15,6 +15,11 @@ import { Selo } from '@/components/ui/Selo'
  * (`admin/imoveis/[id]`, TEC-400); retirar so aparece em linha que nao esta `INATIVO`, porque nao
  * ha reativar por botao dedicado (D4) -- reativar e editar o Status.
  *
+ * **A coluna "Foto" so marca o problema** (TEC-405, D5): imovel `semFoto` ganha
+ * um icone, e o aviso e TEXTO oculto mais `title` -- o icone sozinho nao diz
+ * nada a leitor de tela. Imovel com foto fica com a celula vazia, e o status
+ * nao entra na conta: vale para os cinco.
+ *
  * **"Carregar mais" e um link para `paginas + 1`** (TEC-401): quem busca as
  * paginas e o Server Component, e a tela so diz quantos imoveis estao
  * carregados -- a API nao devolve total (D4).
@@ -63,6 +68,7 @@ export function ListaDeImoveis({
             <table className="lista-de-imoveis">
               <thead>
                 <tr>
+                  <th scope="col">Foto</th>
                   <th scope="col">Código</th>
                   <th scope="col">Título</th>
                   <th scope="col">Tipo</th>
@@ -79,6 +85,27 @@ export function ListaDeImoveis({
                     key={imovel.id}
                     className={imovel.status === 'INATIVO' ? 'lista-de-imoveis__inativo' : undefined}
                   >
+                    <td>
+                      {imovel.semFoto && (
+                        <span title="Imóvel sem foto">
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            width="18"
+                            height="18"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.75"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <rect x="3" y="5" width="18" height="14" rx="2" />
+                            <path d="M3 3l18 18" />
+                          </svg>
+                          <span className="visually-hidden">Imóvel sem foto</span>
+                        </span>
+                      )}
+                    </td>
                     <td className="lista-de-imoveis__codigo">{imovel.codigo}</td>
                     <td className="lista-de-imoveis__titulo">{imovel.titulo}</td>
                     <td>{TIPOS_DE_IMOVEL[imovel.tipo]}</td>

@@ -32,6 +32,7 @@ const IMOVEL: Imovel = {
   vagas: 1,
   caracteristicas: [],
   fotos: [],
+  semFoto: false,
   atualizadoEm: '2026-09-28T12:00:00Z',
 }
 
