@@ -62,11 +62,11 @@ Job novo `workers/jobs/verificar_fotos.py`, cron **de minuto em minuto** (`secon
    - `fotos_verificadas IS DISTINCT FROM fotos` (nunca verificado, ou a lista mudou), **ou**
    - `fotos_verificadas_em < now() - interval '24 hours'` (reverificação diária, para pegar link externo que quebrou depois).
 
-   A ordem é `ORDER BY fotos_verificadas_em NULLS FIRST, id`: quem nunca foi tentado vem primeiro, depois quem foi tentado há mais tempo. Quando a verificação de um imóvel falha (erro do armazém, do banco), grava-se só `fotos_verificadas_em`, com o mesmo compare-and-set, para quem falhou ir para o fim da fila; sem isso, um imóvel de erro permanente voltaria ao topo em toda passagem e, com `limite` deles, nenhum outro seria verificado (achado da revisão final).
+   A ordem é `ORDER BY fotos_verificadas_em NULLS FIRST, id`: quem nunca foi tentado vem primeiro, depois quem foi tentado há mais tempo. Quando a verificação das fotos de um imóvel levanta (por exemplo, erro de credencial do armazém), grava-se só `fotos_verificadas_em`, com o mesmo compare-and-set, para quem falhou ir para o fim da fila (uma falha na própria gravação não deixa carimbo, e o imóvel é tentado de novo na passagem seguinte); sem isso, um imóvel de erro permanente voltaria ao topo em toda passagem e, com `limite` deles, nenhum outro seria verificado (achado da revisão final).
 2. **Não segura lock de linha durante o HTTP.** A seleção é sem `FOR UPDATE`; cada imóvel é verificado fora de transação; e a gravação é compare-and-set:
 
    ```sql
-   UPDATE imoveis SET fotos_verificadas = :lidas, fotos_abrem = :abrem, fotos_verificadas_em = now()
+   UPDATE imoveis SET fotos_verificadas = :lidas, fotos_abrem = :abrem, fotos_verificadas_em = clock_timestamp()
     WHERE id = :id AND fotos = :lidas
    ```
 

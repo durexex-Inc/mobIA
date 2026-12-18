@@ -96,7 +96,8 @@ class Imovel(Base):
     # upload), a lista deixa de bater e o imovel volta a "nao verificado" sem
     # ninguem precisar zerar nada. NULL nas tres = nunca verificado.
     # `fotos_verificadas_em` e a ULTIMA TENTATIVA, com sucesso ou nao: quando a
-    # verificacao levanta (credencial do armazem, banco), so ele e gravado. Sem
+    # verificacao das fotos levanta (ex.: credencial do armazem), so ele e
+    # gravado; falha na propria gravacao nao deixa carimbo nenhum. Sem
     # isso o imovel de erro permanente continuaria "nunca tentado" e voltaria ao
     # topo da fila em toda passagem, ate ocupar o limite e travar os outros.
     fotos_verificadas: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
